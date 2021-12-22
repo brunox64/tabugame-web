@@ -1,5 +1,12 @@
 (function (){
 
+	Array.prototype.for = function (callback, thisObj) {
+		thisObj = thisObj || this
+		for (var i = 0; i < this.length; i++) {
+			callback.call(thisObj, this[i], i)
+		}
+	}
+
 	HTMLElement.prototype.attr = function (name, value) {
 		if (value == null) {
 			return this.getAttribute(name)

@@ -102,13 +102,13 @@ var srv = new Service();
 		},
 		removeEventListener: function (handler) {
 			if (handler == null) throwError('handler é obrigatório!.');
-			this.events.forEach(function(e,i) {
+			this.events.for(function(e,i) {
 				if (e.handler == handler) {
 					if (this.executing) this.removeList.push(e);
 					else this.events.splice(i,1);
 					return true;
 				}
-			});
+			}, this);
 		},
 		dispatchEvent: function (eventName,arg) {
 			if (eventName == null) throwError('eventName é obrigatório!.');
@@ -264,9 +264,9 @@ var srv = new Service();
 			return this.con;
 		},
 		update: function () {
-			this.animators.forEach(function(a) {
+			this.animators.for(function(a) {
 				a.update();
-			});
+			}, this);
 			if (this.errando > 0) {
 				this.borderColor = 'red';
 				this.errando -= 1;
@@ -400,7 +400,7 @@ var srv = new Service();
 
 		},
 		remItem: function (item) {
-			this.cols.forEach(function(col,index) {
+			this.cols.for(function(col,index) {
 				var i = col.indexOf(item);
 				if (i > -1) {
 					col.splice(i,1);
@@ -409,7 +409,7 @@ var srv = new Service();
 					}
 					return true;
 				}
-			});
+			}, this);
 		},
 		norm: function () {
 			var blocks = this.blocks;
@@ -422,7 +422,7 @@ var srv = new Service();
 			var questions = srv.get('questionBuilder');
 
 			var b = null;
-			this.cols.forEach(function(col,i) {
+			this.cols.for(function(col,i) {
 				var added = [];
 				for (var j = this.qtdY - col.length - 1; j >= 0; j--) {
 					var b = new Block(questions.get(((Math.random()*(questions.length()-1)).round(0))));
@@ -437,7 +437,7 @@ var srv = new Service();
 					blocks.unshift(b);
 					added.unshift(b);
 				}
-				added.forEach(function(b,j) {
+				added.for(function(b,j) {
 					for (var i = j; i < added.length; i++) {
 						b.acima();
 						b.abaixo();
@@ -447,12 +447,12 @@ var srv = new Service();
 							b.abaixo();
 						}
 					}
-				});
-			});
+				}, this);
+			}, this);
 		},
 		click: function(e){
 			var mu = srv.get('mouseUtils');
-			this.blocks.forEach(function(block) {
+			this.blocks.for(function(block) {
 				if (mu.entre(block.getX(),
 					block.getY(),
 					block.getW(),
@@ -475,10 +475,10 @@ var srv = new Service();
 							||(oper == '-' && (a - b == c))
 							||(oper == 'x' && (a * b == c || b * c == a || c * a == b))
 							||(oper == '/' && (a / b == c))) {
-							this.selects.forEach(function(b) {
+							this.selects.for(function(b) {
 								b.hide();
 								this.remItem(b);
-							});
+							}, this);
 							this.selects = [];
 						} else {
 							this.selects.pop();
@@ -488,27 +488,27 @@ var srv = new Service();
 					}
 					return true;
 				}
-			});
+			}, this);
 			this.blocks = this.blocks.filter(function (b) { return b.isVisivel(); });
 			this.norm();
 		},
 		update: function(){
-			this.blocks.forEach(function(block) {
+			this.blocks.for(function(block) {
 				block.update();
-			});
+			}, this);
 		},
 		draw: function(){
 			var animando = [];
-			this.blocks.forEach(function(block) {
+			this.blocks.for(function(block) {
 				if (block.isAnimando()) animando.unshift(block);
 				else block.draw();
-			});
-			animando.forEach(function(b) {
+			}, this);
+			animando.for(function(b) {
 				b.draw();
-			});
-			this.selects.forEach(function(b) {
+			}, this);
+			this.selects.for(function(b) {
 				b.draw();
-			});
+			}, this);
 		}
 	});
 
@@ -875,12 +875,12 @@ var srv = new Service();
 				this.tabs.push(new ButtonTab(this,i+'/'));
 			}
 
-			this.tabs.forEach(function(btn) {
+			this.tabs.for(function(btn) {
 				btn.addEventListener('click',
-					() => {
+					function() {
 						$self.dispatchEvent('openTable',btn);
 					});
-			});
+			}, this);
 
 			this.defDims(x,y,w,h);
 		},
@@ -894,10 +894,10 @@ var srv = new Service();
 			
 			this.$super.resize(x,y,w,h=paddingTop+btnW*this.tabs.length+paddingBottom);//h=y+paddingTop+btnVGap*9+btnW*9);
 
-			this.tabs.forEach(function(btn,i) {
+			this.tabs.for(function(btn,i) {
 				var x = i % 2 == 0 ? btnXL : btnXR;
 				btn.resize(x,y+paddingTop+i*btnW,btnW,btnH);
-			});
+			}, this);
 		},
 		resize: function(x,y,w,h){
 			this.defDims(x,y,w,h=this.getH());
@@ -938,14 +938,14 @@ var srv = new Service();
 				}
 			}
 
-			this.tabs.forEach(function(btn) {
+			this.tabs.for(function(btn) {
 				btn.draw();
-			});
+			}, this);
 		},
 		click: function(e){
-			this.tabs.forEach(function(btn) {
+			this.tabs.for(function(btn) {
 				btn.click(e);
-			});
+			}, this);
 		}
 	});
 
