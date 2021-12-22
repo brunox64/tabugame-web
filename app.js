@@ -4,7 +4,7 @@ function throwError(message) {
 	throw new Error(message);
 };
 
-var srv = new (OOP.create({
+var Service = OOP.create({
 	initialize: function () {
 		this.repo = {};
 	},
@@ -19,7 +19,9 @@ var srv = new (OOP.create({
 	put: function (srvName, service) {
 		this.repo[srvName] = service;
 	}
-}))();
+});
+
+var srv = new Service();
 
 (function () {
 
@@ -100,13 +102,13 @@ var srv = new (OOP.create({
 		},
 		removeEventListener: function (handler) {
 			if (handler == null) throwError('handler é obrigatório!.');
-			this.events.for(function(e,i){
+			this.events.forEach(function(e,i) {
 				if (e.handler == handler) {
 					if (this.executing) this.removeList.push(e);
 					else this.events.splice(i,1);
 					return true;
 				}
-			},this);
+			});
 		},
 		dispatchEvent: function (eventName,arg) {
 			if (eventName == null) throwError('eventName é obrigatório!.');
@@ -262,9 +264,9 @@ var srv = new (OOP.create({
 			return this.con;
 		},
 		update: function () {
-			this.animators.for(function(a){
+			this.animators.forEach(function(a) {
 				a.update();
-			},this);
+			});
 			if (this.errando > 0) {
 				this.borderColor = 'red';
 				this.errando -= 1;
@@ -398,7 +400,7 @@ var srv = new (OOP.create({
 
 		},
 		remItem: function (item) {
-			this.cols.for(function (col,index) {
+			this.cols.forEach(function(col,index) {
 				var i = col.indexOf(item);
 				if (i > -1) {
 					col.splice(i,1);
@@ -407,7 +409,7 @@ var srv = new (OOP.create({
 					}
 					return true;
 				}
-			}, this);
+			});
 		},
 		norm: function () {
 			var blocks = this.blocks;
@@ -420,7 +422,7 @@ var srv = new (OOP.create({
 			var questions = srv.get('questionBuilder');
 
 			var b = null;
-			this.cols.for(function (col,i) {
+			this.cols.forEach(function(col,i) {
 				var added = [];
 				for (var j = this.qtdY - col.length - 1; j >= 0; j--) {
 					var b = new Block(questions.get(((Math.random()*(questions.length()-1)).round(0))));
@@ -435,7 +437,7 @@ var srv = new (OOP.create({
 					blocks.unshift(b);
 					added.unshift(b);
 				}
-				added.for(function (b,j){
+				added.forEach(function(b,j) {
 					for (var i = j; i < added.length; i++) {
 						b.acima();
 						b.abaixo();
@@ -446,11 +448,11 @@ var srv = new (OOP.create({
 						}
 					}
 				});
-			},this);
+			});
 		},
 		click: function(e){
 			var mu = srv.get('mouseUtils');
-			this.blocks.for(function (block) {
+			this.blocks.forEach(function(block) {
 				if (mu.entre(block.getX(),
 					block.getY(),
 					block.getW(),
@@ -473,10 +475,10 @@ var srv = new (OOP.create({
 							||(oper == '-' && (a - b == c))
 							||(oper == 'x' && (a * b == c || b * c == a || c * a == b))
 							||(oper == '/' && (a / b == c))) {
-							this.selects.for(function (b) {
+							this.selects.forEach(function(b) {
 								b.hide();
 								this.remItem(b);
-							},this);
+							});
 							this.selects = [];
 						} else {
 							this.selects.pop();
@@ -486,27 +488,27 @@ var srv = new (OOP.create({
 					}
 					return true;
 				}
-			}, this);
+			});
 			this.blocks = this.blocks.filter(function (b) { return b.isVisivel(); });
 			this.norm();
 		},
 		update: function(){
-			this.blocks.for(function (block) {
+			this.blocks.forEach(function(block) {
 				block.update();
-			},this);
+			});
 		},
 		draw: function(){
 			var animando = [];
-			this.blocks.for(function (block) {
+			this.blocks.forEach(function(block) {
 				if (block.isAnimando()) animando.unshift(block);
 				else block.draw();
-			},this);
-			animando.for(function(b){
+			});
+			animando.forEach(function(b) {
 				b.draw();
-			},this);
-			this.selects.for(function(b){
+			});
+			this.selects.forEach(function(b) {
 				b.draw();
-			},this);
+			});
 		}
 	});
 
@@ -873,12 +875,12 @@ var srv = new (OOP.create({
 				this.tabs.push(new ButtonTab(this,i+'/'));
 			}
 
-			this.tabs.for(function(btn){
+			this.tabs.forEach(function(btn) {
 				btn.addEventListener('click',
-					function(){
+					() => {
 						$self.dispatchEvent('openTable',btn);
 					});
-			},this);
+			});
 
 			this.defDims(x,y,w,h);
 		},
@@ -892,10 +894,10 @@ var srv = new (OOP.create({
 			
 			this.$super.resize(x,y,w,h=paddingTop+btnW*this.tabs.length+paddingBottom);//h=y+paddingTop+btnVGap*9+btnW*9);
 
-			this.tabs.for(function(btn,i){
+			this.tabs.forEach(function(btn,i) {
 				var x = i % 2 == 0 ? btnXL : btnXR;
 				btn.resize(x,y+paddingTop+i*btnW,btnW,btnH);
-			},this);
+			});
 		},
 		resize: function(x,y,w,h){
 			this.defDims(x,y,w,h=this.getH());
@@ -936,14 +938,14 @@ var srv = new (OOP.create({
 				}
 			}
 
-			this.tabs.for(function(btn){
+			this.tabs.forEach(function(btn) {
 				btn.draw();
-			},this);
+			});
 		},
 		click: function(e){
-			this.tabs.for(function(btn){
+			this.tabs.forEach(function(btn) {
 				btn.click(e);
-			},this);
+			});
 		}
 	});
 
@@ -956,7 +958,7 @@ var srv = new (OOP.create({
 			var scView = new ScrollView(this.x,this.y+50,this.w,this.h-50);
 			var scResize = scView.resize;
 			scView.resize = function (x,y,w,h) {
-				scResize(x,y+50,w,h-50);
+				scResize.call(scView, x, y+50, w, h-50);
 			};
 			var home = new Home(scView,this.x,this.y,this.w,this.h);
 			scView.setView(home);

@@ -1,82 +1,87 @@
 (function (){
 
-	Array.prototype.for = function (callback,thisObj) {
-		if (thisObj == null) thisObj = this;
-		for (var i = 0; i < this.length; i++) {
-			if (callback.call(thisObj,this[i],i,this)) break;
-		}
-	};
-	HTMLElement.prototype.attr = function (name,value){
+	HTMLElement.prototype.attr = function (name, value) {
 		if (value == null) {
-			return this.getAttribute(name);
+			return this.getAttribute(name)
 		}
-		this.setAttribute(name,value);
-	};
+		this.setAttribute(name,value)
+	}
+
 	Number.prototype.abs = function(){
-		return Math.abs(this);
-	};
+		return Math.abs(this)
+	}
+
 	Number.prototype.round = function(scale) {
-		return parseFloat(this.toFixed(scale));
-	};
+		return parseFloat(this.toFixed(scale))
+	}
 
-	var OOP = window.OOP = {};
+	window.OOP = {
+		create: function (SuperType, Type) {
+			var extending = arguments.length === 2
 
-	var extend = function(sup,sub,replace) {
-		for (var p in sup) {
-			if (typeof sup[p] == 'function') {
-				if (sub[p] != null && !replace) continue;
-				sub[p] = sup[p];
-			}
-		}
-	};
-
-	var defInst = function (def,inst){
-		for (var p in def) {
-			if (typeof def[p] == 'function') {
-				if (p == 'initialize') { // Sinal de inicializada.
-					var f = def[p].bind(inst);
-					inst[p] = function(){
-						inst.$initialized = true;
-						f.apply(null,arguments);
-					};	
-					continue;
-				}
-				inst[p] = def[p].bind(inst);
-			}
-		}	
-	};
-
-	OOP.create = function (superType,def) {
-		var extending = arguments.length == 2;
-		var construct = function ($self){
-			if (extending) {
-				var $super = {};
-				superType.$constructor($super);
-				extend($super,$self);
-				$self.$super = $super;
+			if (!extending) {
+				Type = SuperType
 			} else {
-				def = superType;
+				Type.$super = SuperType.$type
 			}
-			defInst(def,$self);
-		};
-		var klass = function (){
-			var $self = {};
-			construct($self);
-			extend($self,this,true);
-			if (this.initialize != null) {
-				this.initialize.apply(null,arguments);
-				delete this.initialize;
+
+			var klass = function() {
+				var self = this
+				var type = this.$type
+				for (var p in type) {
+					if (typeof type[p] === 'function') {
+						self[p] = type[p].bind(self)
+					}
+				}
+				
+				self = this
+				type = this.$type.$super
+				while (type) {
+					self.$super = { $type: type }
+
+					for (var p in type) {
+						if (typeof type[p] === 'function') {
+							self.$super[p] = type[p].bind(self.$super)
+						}
+					}
+
+					type = type.$super
+					self = self.$super
+				}
+
+				var that = this
+				while (that) {
+
+					self = that
+					type = that.$type.$super
+					while (type) {
+
+						for (var p in type) {
+							if (typeof type[p] === 'function' && !that[p]) {
+								that[p] = type[p].bind(self.$super)
+							}
+						}
+
+						type = type.$super
+						self = self.$super
+					}
+					
+					that = that.$super
+				}
+
+				self = this
+
+				if (this.initialize) {
+					this.initialize.apply(this, arguments)
+				}
 			}
-			// validar aqui se o os initializers dos supers foram chamados.
-			var cur = $self;
-			while (cur != null) {
-				if (cur.initialize != null && !cur.$initialized) throw new Error('Construtor definido em umas das classes da ierarquia não foi chamado.');
-				cur = cur.$super;
-			}
-		};
-		klass.$constructor = construct;
-		return klass;
-	};
+
+			klass.$type = Type
+			klass.prototype.$type = Type
+
+			return klass
+		}
+	}
 
 })();
 
