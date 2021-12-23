@@ -4,27 +4,27 @@ function throwError(message) {
 	throw new Error(message);
 };
 
-var Service = OOP.create({
-	initialize: function () {
-		this.repo = {};
-	},
-	get: function (srvName) {
-		if (this.repo[srvName] == null) throwError('Serviço "' + srvName + '" não existe.');
-		return this.repo[srvName];
-	},
-	add: function (srvName, service) {
-		if (this.repo[srvName] != null) throwError('Serviço já existe.');
-		this.put(srvName, service);
-	},
-	put: function (srvName, service) {
-		this.repo[srvName] = service;
-	}
-});
+window.addEventListener('load', e => {
 
-var srv = new Service();
+	var Service = OOP.create({
+		initialize: function () {
+			this.repo = {};
+		},
+		get: function (srvName) {
+			if (this.repo[srvName] == null) throwError('Serviço "' + srvName + '" não existe.');
+			return this.repo[srvName];
+		},
+		add: function (srvName, service) {
+			if (this.repo[srvName] != null) throwError('Serviço já existe.');
+			this.put(srvName, service);
+		},
+		put: function (srvName, service) {
+			this.repo[srvName] = service;
+		}
+	});
 
-(function () {
 
+	var srv = new Service();
 	var fps = 30;
 	var updateTime = 30;
 	var colorPrimary = '#3F51B5';
@@ -78,8 +78,7 @@ var srv = new Service();
 				&& my < y+h;
 		}
 	});
-	srv.add("mouseUtils", new MouseUtils());
-
+	
 	var EventDispatcher = OOP.create({
 		initialize: function(){
 			this.events = [];
@@ -577,11 +576,11 @@ var srv = new Service();
 		initialize: function (x,y,w,h) {
 			this.$super.initialize();
 			this.defDims(x,y,w,h);
-			var $self = this;
+			var self = this;
 			this.menu = new MenuTable(x,y,w,this.y-this.p);
 			this.menu.addEventListener('openHome',
 				function(){
-					$self.dispatchEvent('openHome');
+					self.dispatchEvent('openHome');
 				});
 			this.table = new TableModel(this.x,this.y,this.w,this.h);	
 		},
@@ -865,7 +864,7 @@ var srv = new Service();
 		initialize: function(parent,x,y,w,h){
 			//h = h+20;// simular caso em que ele define sua propria altura.
 			this.$super.initialize(parent,x,y,w,h);
-			var $self = this;
+			var self = this;
 
 			this.tabs = [];
 			for (var i = 2; i <= 9; i++) {
@@ -878,7 +877,7 @@ var srv = new Service();
 			this.tabs.for(function(btn) {
 				btn.addEventListener('click',
 					function() {
-						$self.dispatchEvent('openTable',btn);
+						self.dispatchEvent('openTable',btn);
 					});
 			}, this);
 
@@ -953,33 +952,35 @@ var srv = new Service();
 		initialize: function (w,h) {
 			this.defDims(w,h);
 
-			var $self = this;
+			var self = this;
 
 			var scView = new ScrollView(this.x,this.y+50,this.w,this.h-50);
 			var scResize = scView.resize;
+
 			scView.resize = function (x,y,w,h) {
 				scResize.call(scView, x, y+50, w, h-50);
 			};
-			var home = new Home(scView,this.x,this.y,this.w,this.h);
-			scView.setView(home);
+
+			scView.setView(new Home(scView,this.x,this.y,this.w,this.h));
 
 			this.home = scView;
 			this.home.addEventListener('openTable',
 				function(btn){
-					var qb = new QuestionBuilder(btn.getLabel().substr(1,1),parseInt(btn.getLabel().substr(0,1)));
-					srv.put('questionBuilder',qb);
-					$self.view = $self.table;
-					$self.resize($self.w,$self.h);
+					srv.put('questionBuilder', new QuestionBuilder(btn.getLabel().substr(1,1),parseInt(btn.getLabel().substr(0,1))));
+					
+					self.view = self.table;
+					self.resize(self.w,self.h);
 				});
 
 			this.table = new Table(this.x,this.y,this.w,this.h);
 			this.table.addEventListener('openHome',
 				function(){
-					$self.view = $self.home;
-					$self.resize($self.w,$self.h);
+					self.view = self.home;
+					self.resize(self.w,self.h);
 				});
 			
 			this.view = this.home;
+			this.resize(self.w,self.h);
 		},
 		defDims: function (w,h) {
 			this.x = 0;
@@ -993,11 +994,13 @@ var srv = new Service();
 		},
 		start: function () {
 			var that = this;
+			
 			var upd = function () {
 				that.update();
 				that.updateHnd = setTimeout(upd,updateTime);
 			};
 			this.updateHnd = setTimeout(upd,updateTime);
+
 			var drw = function () {
 				that.draw();
 				that.drawHnd = setTimeout(drw,fps);
@@ -1021,7 +1024,7 @@ var srv = new Service();
 			this.view.draw();
 
 			if (this.view == this.home) {
-				ctx.shadowColor = '#59595C';
+				ctx.shadowColor = '#59595C7F';
 				ctx.shadowBlur = 2;
 				ctx.shadowOffsetX = 0;
 				ctx.shadowOffsetY = 2;
@@ -1044,22 +1047,26 @@ var srv = new Service();
 		}
 	});
 
+
+	srv.add("mouseUtils", new MouseUtils());
+
 	var q = document.querySelector.bind(document);
 
 	var body = q('body');
 	var canvas = document.createElement('canvas');
 	canvas.id = 'game_canvas';
 
-	var defCanvasWH = function(w,h) {
+	var defCanvasWH = function(w, h) {
 		canvas.width = w;
 		canvas.height = h;
 	};
-	defCanvasWH(body.clientWidth,body.clientHeight);
+	defCanvasWH(body.clientWidth, body.clientHeight);
 
 	body.appendChild(canvas);
+
 	srv.add('ctx', canvas.getContext('2d'));
 	
-	var g = new Game(canvas.width,canvas.height);
+	var g = new Game(canvas.width, canvas.height);
 
 	canvas.addEventListener('click', function(e){
 		//console.log('click');
@@ -1090,14 +1097,15 @@ var srv = new Service();
 	var getH = function(){
 		return screen.height;
 	};
+
 	var sw = getW();
 	var sh = getH();
 	var resize = function () {
 		if ((getW() == sh && getH() == sw)
 			|| (getW() == sw && getH() == sh)) {
-			console.log('start resizing',getW(),getH());
-			defCanvasWH(body.clientWidth,body.clientHeight);
-			g.resize(canvas.width,canvas.height);
+			console.log('start resizing', getW(), getH());
+			defCanvasWH(body.clientWidth, body.clientHeight);
+			g.resize(canvas.width, canvas.height);
 			console.log('finally resizing');
 		}
 	};
@@ -1107,8 +1115,5 @@ var srv = new Service();
 		resize();
 	});
 
-	window.addEventListener('load', function () {
-		g.start.call(g);
-	});
-
-})();
+	g.start.call(g);
+})
