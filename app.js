@@ -41,9 +41,16 @@ window.addEventListener('load', e => {
 	}));
 
 	var QuestionBuilder = OOP.create({
-		initialize: function (oper,tab) {
-			if ('+-/x'.indexOf(oper) == -1) throwError('Operação não permitida (operações + - * /).');
-			if (tab < 1 || tab > 9) throwError('Tabuada não permitida (tabuadas 2,3,4,5,6,7,8,9).'); 
+		initialize: function (oper, tab) {
+			
+			if ('+-/x'.indexOf(oper) == -1) {
+				throw new Error('Operação não permitida (operações + - * /).');
+			}
+
+			if (tab < 1 || tab > 9) {
+				throw new Error('Tabuada não permitida (tabuadas 2,3,4,5,6,7,8,9).'); 
+			}
+
 			this.oper = oper;
 			this.tab = tab;
 			this.questions = [];
@@ -195,36 +202,9 @@ window.addEventListener('load', e => {
 			this.con = con;
 			this.visivel = true;
 			this.selected = false;
-			this.animations = 0;
-			this.animators = [];
-			this.animX = new AnimatorNumber(this,'x');
-			this.animX.addEventListener('beforeAnimation',this.beforeAnimation);
-			this.animX.addEventListener('afterAnimation',this.afterAnimation);
-			this.animators.push(this.animX);
-			this.animY = new AnimatorNumber(this,'y');
-			this.animY.addEventListener('beforeAnimation',this.beforeAnimation);
-			this.animY.addEventListener('afterAnimation',this.afterAnimation);
-			this.animators.push(this.animY);
 			this.errando = 0;
 			this.borderSize = 4;
 			this.borderColor = 'white';
-		},
-		isAnimando: function (){
-			return this.animations.round(0) != 0;
-		},
-		beforeAnimation: function (){
-			if (this.animations.round(0) == 0) {
-				this.animations = this.animations.round(0);
-				this.dispatchEvent('beforeAnimation');
-			}
-			this.animations++;
-		},
-		afterAnimation: function (){
-			this.animations--;
-			if (this.animations.round(0) == 0) {
-				this.animations = this.animations.round(0);
-				this.dispatchEvent('afterAnimation');
-			}
 		},
 		setX: function (x) {
 			this.x = x;
@@ -253,6 +233,9 @@ window.addEventListener('load', e => {
 		setM: function(m) {
 			this.m = m;
 		},
+		getM: function() {
+			return this.m;
+		},
 		isVisivel: function () {
 			return this.visivel;
 		},
@@ -263,15 +246,10 @@ window.addEventListener('load', e => {
 			return this.con;
 		},
 		update: function () {
-			this.animators.for(function(a) {
-				a.update();
-			}, this);
 			if (this.errando > 0) {
-				this.borderColor = 'red';
-				this.errando -= 1;
+				this.errando -= updateTime;
 				if (this.errando <= 0) {
 					this.errando = 0;
-					this.unSelect();
 				}
 			}
 		},
@@ -279,7 +257,7 @@ window.addEventListener('load', e => {
 			if (this.visivel) {
 				var ctx = srv.get('ctx');
 				// padding branco
-				ctx.fillStyle = this.borderColor;
+				ctx.fillStyle = this.errando > 0 ? 'red' : this.borderColor;
 				ctx.fillRect(this.x,this.y,this.w,this.h);
 
 				// interior azul.
@@ -293,11 +271,11 @@ window.addEventListener('load', e => {
 			}
 		},
 		errou: function (){
-			this.errando = 500/updateTime;
+			this.errando = 1000/updateTime;
 		},
 		select: function () {
 			this.selected = true;
-			this.borderColor = colorPrimary;
+			this.borderColor = 'green';
 		},
 		unSelect: function () {
 			this.selected = false;
@@ -313,9 +291,6 @@ window.addEventListener('load', e => {
 			this.y = this.y-this.h-this.m*2;
 		},
 		abaixo: function () {
-			this.animY.sum(this.h+this.m*2);
-		},
-		abaixoInst: function (){
 			this.y = this.y+this.h+this.m*2;
 		},
 		direita: function () {
@@ -323,14 +298,6 @@ window.addEventListener('load', e => {
 		},
 		esquerda: function () {
 			this.x = this.x-this.w-this.m*2;
-		},
-		move: function(px,py){
-			this.animX.sum((this.w+this.m*2)*px);
-			this.animY.sum((this.h+this.m*2)*py);
-		},
-		stopMove: function(){
-			this.animX.stop();
-			this.animY.stop();
 		}
 	});
 
@@ -339,30 +306,21 @@ window.addEventListener('load', e => {
 			this.$super.initialize();
 			this.resize(x,y,w,h);
 		},
-		isAnimando: function(){
-			return this.animations.round(0) != 0;
-		},
-		beforeAnimation: function(){
-			if (this.animations.round(0) == 0) {
-				this.animations = this.animations.round(0);
-				console.log('table before');
-				this.dispatchEvent('beforeAnimation');
-			}
-			this.animations++;
-		},
-		afterAnimation: function(){
-			this.animations--;
-			if (this.animations.round(0) == 0) {
-				this.animations = this.animations.round(0);
-				console.log('table after');
-				this.dispatchEvent('afterAnimation');
-			}
-		},
-		getBlocks: function(){
-			return this.blocks;
-		},
 		resize: function (x,y,w,h){
 			console.log('table resize');
+
+			this.modes = [ 
+				[[0,0],[0,1],[0,2]], 
+				[[0,0],[1,0],[2,0]],
+
+				[[0,0],[1,1],[2,2]], 
+				[[2,0],[1,1],[0,2]], 
+
+				[[0,1],[0,0],[1,0]], 
+				[[1,0],[2,0],[2,1]],
+				[[2,1],[2,2],[1,2]],
+				[[1,2],[0,2],[0,1]] 
+			];
 
 			this.blocks = [];
 			this.selects = [];
@@ -374,21 +332,7 @@ window.addEventListener('load', e => {
 
 			this.qtdX = (this.w/56).round(0);
 			this.qtdY = (this.h/56).round(0);
-			this.animations = 0;
-			this.cols = [];
-			for (var i = 0; i < this.qtdX; i++) {
-				this.cols.push([]);
-			}
-
-			var qtdX = this.qtdX;
-			var qtdY = this.qtdY;
-
-			if ((w > h && this.qtdX < this.qtdY) || 
-				(w < h && this.qtdX > this.qtdY)) {
-				this.qtdX = qtdY;
-				this.qtdY = qtdX;
-			}
-
+			
 			this.bm = 2;
 			this.bx = x+this.bm;
 			this.by = y+this.bm;
@@ -397,117 +341,143 @@ window.addEventListener('load', e => {
 			this.bw = this.bw-this.bm*2;
 			this.bh = this.bh-this.bm*2;
 
+			this.lastMove = 0;
+			this.lastGroup = [];
+
+			this.finish = false;
+		},
+		getMode: function() {
+			return this.modes[ (Math.random() * (this.modes.length - 1)).round(0) ]
 		},
 		remItem: function (item) {
-			this.cols.for(function(col,index) {
-				var i = col.indexOf(item);
-				if (i > -1) {
-					col.splice(i,1);
-					for (var j = i - 1; j >= 0; j--) {
-						col[j].abaixo();
-					}
-					return true;
-				}
-			}, this);
+			var index = this.blocks.indexOf(item);
+			if (index > -1) {
+				this.blocks.splice(index, 1);
+			}
+
+			index = this.selects.indexOf(item);
+			if (index > -1) {
+				this.selects.splice(index, 1);
+			}
+
+			index = this.lastGroup.indexOf(item);
+			if (index > -1) {
+				this.lastGroup.splice(index, 1);
+			}
 		},
 		norm: function () {
+			this.qb = srv.get('questionBuilder');
+			this.mu = srv.get('mouseUtils');
+
 			var blocks = this.blocks;
+			var lastGroup = this.lastGroup;
 			var m = this.bm;
 			var x = this.bx;
 			var y = this.by;
 			var w = this.bw;
 			var h = this.bh;
+			var qb = this.qb;
+		
+			var mode = this.getMode();
+			var groupSize = mode.length;
 
-			var questions = srv.get('questionBuilder');
+			var block;
+			for (var i = 0; i < groupSize; i++) {
+				block = new Block(qb.get(((Math.random()*(qb.length()-1)).round(0))));
+				
+				block.setW(w);
+				block.setH(h);
+				block.setM(m);
 
-			var b = null;
-			this.cols.for(function(col,i) {
-				var added = [];
-				for (var j = this.qtdY - col.length - 1; j >= 0; j--) {
-					var b = new Block(questions.get(((Math.random()*(questions.length()-1)).round(0))));
-					b.addEventListener('beforeAnimation',this.beforeAnimation);
-					b.addEventListener('afterAnimation',this.afterAnimation);
-					b.setX(x+m+((w+m*2)*i));
-					b.setY(y+m);
-					b.setW(w);
-					b.setH(h);
-					b.setM(m);
-					col.unshift(b);
-					blocks.unshift(b);
-					added.unshift(b);
-				}
-				added.for(function(b,j) {
-					for (var i = j; i < added.length; i++) {
-						b.acima();
-						b.abaixo();
-					}
-					if (j > 0) {
-						for (var i = 0; i < j; i++) {
-							b.abaixo();
-						}
-					}
-				}, this);
-			}, this);
+				block.setX(((w + m * 2) * mode[i][0]) + x);
+				block.setY(((h + m * 2) * mode[i][1]) + y);
+
+				lastGroup.push(block);
+				blocks.push(block);
+			}
+
+			var col = ((w + m * 2) * (Math.random() * (this.qtdX - groupSize)).round(0));
+
+			lastGroup.forEach(b => b.setX(b.getX() + col));
+
 		},
 		click: function(e){
-			var mu = srv.get('mouseUtils');
-			this.blocks.for(function(block) {
-				if (mu.entre(block.getX(),
-					block.getY(),
-					block.getW(),
-					block.getH(),
-					e.offsetX,
-					e.offsetY)) {
-					if (block.isSelected()) {
-						block.unSelect();
-						this.selects.splice(this.selects.indexOf(block),1);
-					} else {
-						block.select();
-						this.selects.push(block);
+
+			if (this.finish) {
+				return;
+			}
+
+			var mu = this.mu;
+			var block = this.blocks.find(b => mu.entre(b.getX(), b.getY(),b.getW(),b.getH(),e.offsetX,e.offsetY));
+
+			if (block) {
+				if (block.isSelected()) {
+					block.unSelect();
+					var index = this.selects.indexOf(block);
+					if (index > -1) {
+						this.selects.splice(index, 1);
 					}
-					if (this.selects.length == 3) {
-						var oper = srv.get('questionBuilder').getOper();
-						var a = this.selects[0].getNum();
-						var b = this.selects[1].getNum();
-						var c = this.selects[2].getNum();
-						if ((oper == '+' && (a + b == c || b + c == a || c + a == b))
-							||(oper == '-' && (a - b == c))
-							||(oper == 'x' && (a * b == c || b * c == a || c * a == b))
-							||(oper == '/' && (a / b == c))) {
-							this.selects.for(function(b) {
-								b.hide();
-								this.remItem(b);
-							}, this);
-							this.selects = [];
-						} else {
-							this.selects.pop();
-							block.unSelect();
-							block.errou();
-						}
-					}
-					return true;
+				} else {
+					block.select();
+					this.selects.push(block);
 				}
-			}, this);
-			this.blocks = this.blocks.filter(function (b) { return b.isVisivel(); });
-			this.norm();
+
+				if (this.selects.length == 3) {
+					var oper = this.qb.getOper();
+					var a = this.selects[0].getNum();
+					var b = this.selects[1].getNum();
+					var c = this.selects[2].getNum();
+					if ((oper == '+' && (a + b == c || b + c == a || c + a == b))
+						||(oper == '-' && (a - b == c))
+						||(oper == 'x' && (a * b == c || b * c == a || c * a == b))
+						||(oper == '/' && (a / b == c))) {
+
+						this.selects.forEach(b => b.hide());
+						this.selects.slice().forEach(b => this.remItem(b));
+						this.selects = [];
+					} else {
+						this.selects.pop();
+						block.unSelect();
+						block.errou();
+					}
+				}
+			}
 		},
 		update: function(){
-			this.blocks.for(function(block) {
-				block.update();
-			}, this);
+			this.blocks.forEach(b => b.update());
+
+			if (this.finish) {
+				return;
+			}
+
+			if (this.lastMove <= 0) {
+				this.lastMove = 10000/updateTime;
+
+				if (this.lastGroup.length > 0) {
+					var blocks = this.blocks.filter(a => !this.lastGroup.includes(a));
+
+					if (this.lastGroup.some(a => a.getY()+a.getH()+a.getM()*2 >= this.h 
+						|| blocks.some(b => a.getY()+a.getH()+a.getM()*2 >= b.getY() 
+							&& a.getX() >= b.getX()-b.getM() 
+							&& a.getX()+a.getW() <= b.getX()+b.getW()+b.getM()  ))) {
+						
+						this.lastGroup = [];
+
+						if (this.blocks.some(b => b.getY() <= this.by)) {
+							this.finish = true;
+						} else {
+							this.norm();
+						}
+					} else {
+						this.lastGroup.forEach(b => b.abaixo());
+					}
+				}
+			} else {
+				this.lastMove -= updateTime;
+			}
 		},
 		draw: function(){
-			var animando = [];
-			this.blocks.for(function(block) {
-				if (block.isAnimando()) animando.unshift(block);
-				else block.draw();
-			}, this);
-			animando.for(function(b) {
-				b.draw();
-			}, this);
-			this.selects.for(function(b) {
-				b.draw();
-			}, this);
+			this.blocks.forEach(b => b.draw());
 		}
 	});
 
