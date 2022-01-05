@@ -43,24 +43,33 @@ window.addEventListener('load', e => {
 	var QuestionBuilder = OOP.create({
 		initialize: function (oper, tab) {
 			
-			if ('+-/x'.indexOf(oper) == -1) {
-				throw new Error('Operação não permitida (operações + - * /).');
-			}
-
-			if (tab < 1 || tab > 9) {
-				throw new Error('Tabuada não permitida (tabuadas 2,3,4,5,6,7,8,9).'); 
+			if (tab < 1 || tab > 10) {
+				throw new Error('Tabuada não permitida (tabuadas 1,2,3,4,5,6,7,8,9,10).'); 
 			}
 
 			this.oper = oper;
 			this.tab = tab;
 			this.questions = [];
-			for (var j = 2; j <= 9; j++) {
-				var c = null;
-				if (oper == '+' || oper == '-') c = tab+j;
-				if (oper == '/' || oper == 'x') c = tab*j;
-				this.questions.push(tab);
-				this.questions.push(j);
-				this.questions.push(c);			
+
+			switch (oper) {
+				case '+':
+				case 'x':
+					for (var b = 1; b <= 10; b++) {
+						this.questions.push(b);
+					}
+					break;
+				case '-':
+					for (var b = tab + 1; b <= tab + 10; b++) {
+						this.questions.push(b);
+					}
+					break;
+				case '/':
+					for (var b = tab; b <= tab * 10; b += tab) {
+						this.questions.push(b);
+					}
+					break;
+				default:
+					throw new Error('Operação não permitida (operações + - * /).');
 			}
 		},
 		get: function (i) {
@@ -87,66 +96,42 @@ window.addEventListener('load', e => {
 	});
 	
 	var EventDispatcher = OOP.create({
+		
 		initialize: function(){
 			this.events = [];
 			this.handlers = 0;
-			this.executing = false;
-			this.removeList = [];
-			this.addList = [];
 		},
-		addEventListener: function(eventName,callback){
-			if (eventName == null) throwError('eventName é obrigatório!.');
-			if (callback == null) throwError('callback é obrigatório!.');
+
+		addEventListener: function(eventName, callback){
+			if (eventName == null) throw new Error('eventName é obrigatório!.');
+			if (callback == null) throw new Error('callback é obrigatório!.');
+
 			var event = {
 				eventName: eventName,
 				callback: callback,
 				handler: ++this.handlers
 			};
-			if (this.executing) this.addList.push(event);
-			else this.events.unshift(event);
-			return this.handlers;
+
+			this.events.push(event);
+
+			return event.handler;
 		},
+
 		removeEventListener: function (handler) {
-			if (handler == null) throwError('handler é obrigatório!.');
-			this.events.for(function(e,i) {
-				if (e.handler == handler) {
-					if (this.executing) this.removeList.push(e);
-					else this.events.splice(i,1);
-					return true;
-				}
-			}, this);
-		},
-		dispatchEvent: function (eventName,arg) {
-			if (eventName == null) throwError('eventName é obrigatório!.');
-			var event = null;
-			for (var i = this.events.length-1; i >= 0; i--) {
-				event = this.events[i];
-				if (event.eventName == eventName) {
-					var executing = this.executing;
-					if (!executing) this.executing = true; 
-					
-					event.callback(arg);
+			if (handler == null) throw new Error('handler é obrigatório!.');
 
-					if (this.removeList.length > 0) {
-						for (var j = 0; j < this.removeList.length; j++) {
-							var k = this.events.indexOf(this.removeList[j]);
-							if (k > -1 && k < i) i--;
-							if (k > -1) this.events.splice(k,1);
-						}
-						this.removeList = [];
-					}
-
-					if (this.addList.length > 0) {
-						for (var j = 0; j < this.addList.length; j++) {
-							this.events.unshift(this.addList[j]);
-							i++;
-						}
-						this.addList = [];
-					}
-					
-					if (!executing) this.executing = false;
+			for (var i = 0; i < this.events.length; i++) {
+				if (this.events[i].handler === handler) {
+					this.events.splice(i, 1);
+					i--;
 				}
 			}
+		},
+
+		dispatchEvent: function (eventName, arg) {
+			if (eventName == null) throw new Error('eventName é obrigatório!.');
+
+			this.events.filter(ev => ev.eventName === eventName).forEach(ev => ev.callback(arg));
 		}
 	});
 
@@ -203,8 +188,9 @@ window.addEventListener('load', e => {
 			this.visivel = true;
 			this.selected = false;
 			this.errando = 0;
-			this.borderSize = 4;
-			this.borderColor = 'white';
+			this.borderSize = 2;
+			this.borderColor = 'black';
+			this.color = 'red';
 		},
 		setX: function (x) {
 			this.x = x;
@@ -236,11 +222,17 @@ window.addEventListener('load', e => {
 		getM: function() {
 			return this.m;
 		},
+		setColor: function(color) {
+			this.color = color;
+		},
 		isVisivel: function () {
 			return this.visivel;
 		},
 		isSelected: function () {
 			return this.selected;
+		},
+		setNum: function(con) {
+			this.con = con;
 		},
 		getNum: function () {
 			return this.con;
@@ -257,17 +249,49 @@ window.addEventListener('load', e => {
 			if (this.visivel) {
 				var ctx = srv.get('ctx');
 				// padding branco
-				ctx.fillStyle = this.errando > 0 ? 'red' : this.borderColor;
-				ctx.fillRect(this.x,this.y,this.w,this.h);
+				ctx.lineWidth = this.borderSize;
+				ctx.strokeStyle = this.borderColor;
+				ctx.strokeRect(this.x+this.borderSize/2,this.y+this.borderSize/2,this.w-this.borderSize,this.h-this.borderSize);
 
 				// interior azul.
-				ctx.fillStyle = colorPrimary;
+
+				switch (this.color) {
+					case 'red':
+						var gradient = ctx.createLinearGradient(this.x, this.y, this.x+this.w, this.y+this.h);
+						gradient.addColorStop(0, '#f25050');
+						gradient.addColorStop(0.5, '#cc2358');
+						gradient.addColorStop(1, '#b50b41');
+						ctx.fillStyle = gradient;
+						break;
+					case 'green':
+						var gradient = ctx.createLinearGradient(this.x, this.y, this.x+this.w, this.y+this.h);
+						gradient.addColorStop(0, '#49e38c');
+						gradient.addColorStop(0.5, '#24b563');
+						gradient.addColorStop(1, '#08873f');
+						ctx.fillStyle = gradient;
+						break;
+					case 'blue':
+						var gradient = ctx.createLinearGradient(this.x, this.y, this.x+this.w, this.y+this.h);
+						gradient.addColorStop(0, '#3b85ed');
+						gradient.addColorStop(0.5, '#1c2ed4');
+						gradient.addColorStop(1, '#081abf');
+						ctx.fillStyle = gradient;
+						break;
+					default:
+						var gradient = ctx.createLinearGradient(this.x, this.y, this.x+this.w, this.y+this.h);
+						gradient.addColorStop(0, '#bc57f7');
+						gradient.addColorStop(0.5, '#8a1fd1');
+						gradient.addColorStop(1, '#6f09b3');
+						ctx.fillStyle = gradient;
+						break;
+				}
+
 				ctx.fillRect(this.x+this.borderSize,this.y+this.borderSize,this.w-this.borderSize*2,this.h-this.borderSize*2);
 
-				ctx.font="italic 20px Verdana";
-				ctx.textAlign = 'center';
-				ctx.fillStyle = 'white';
-				ctx.fillText(this.con.toString(),this.x+this.w/2,this.y+this.h/2+7.5);
+				// ctx.font="italic 20px Verdana";
+				// ctx.textAlign = 'center';
+				// ctx.fillStyle = 'white';
+				// ctx.fillText(this.con.toString(),this.x+this.w/2,this.y+this.h/2+7.5);
 			}
 		},
 		errou: function (){
@@ -313,8 +337,17 @@ window.addEventListener('load', e => {
 				[[0,0],[0,1],[0,2]], 
 				[[0,0],[1,0],[2,0]],
 
-				[[0,0],[1,1],[2,2]], 
-				[[2,0],[1,1],[0,2]], 
+				[[0,1],[1,0],[2,0]],
+				[[0,0],[1,1],[2,0]],
+				[[0,0],[1,0],[2,1]],
+
+				[[0,2],[1,1],[2,1]],
+				[[0,1],[1,2],[2,1]],
+				[[0,1],[1,1],[2,2]],
+
+				[[0,0],[1,1],[2,1]],
+				[[0,1],[1,0],[2,1]],
+				[[0,1],[1,1],[2,0]],
 
 				[[0,1],[0,0],[1,0]], 
 				[[1,0],[2,0],[2,1]],
@@ -323,17 +356,16 @@ window.addEventListener('load', e => {
 			];
 
 			this.blocks = [];
-			this.selects = [];
 			
 			this.x = x;
 			this.y = y;
 			this.w = w;
 			this.h = h;
 
-			this.qtdX = (this.w/56).round(0);
-			this.qtdY = (this.h/56).round(0);
+			this.qtdX = Math.trunc(this.w/25);
+			this.qtdY = Math.trunc(this.h/25);
 			
-			this.bm = 2;
+			this.bm = 0;
 			this.bx = x+this.bm;
 			this.by = y+this.bm;
 			this.bw = (w-this.bm*2)/this.qtdX;
@@ -346,18 +378,13 @@ window.addEventListener('load', e => {
 
 			this.finish = false;
 		},
-		getMode: function() {
+		getNextMode: function() {
 			return this.modes[ (Math.random() * (this.modes.length - 1)).round(0) ]
 		},
 		remItem: function (item) {
 			var index = this.blocks.indexOf(item);
 			if (index > -1) {
 				this.blocks.splice(index, 1);
-			}
-
-			index = this.selects.indexOf(item);
-			if (index > -1) {
-				this.selects.splice(index, 1);
 			}
 
 			index = this.lastGroup.indexOf(item);
@@ -378,16 +405,18 @@ window.addEventListener('load', e => {
 			var h = this.bh;
 			var qb = this.qb;
 		
-			var mode = this.getMode();
+			var mode = this.getNextMode();
 			var groupSize = mode.length;
+			var color = ['red','green','blue','magenta','yellow'][Math.round(Math.random()*3)];
 
 			var block;
 			for (var i = 0; i < groupSize; i++) {
-				block = new Block(qb.get(((Math.random()*(qb.length()-1)).round(0))));
-				
+				block = new Block(0);
+
 				block.setW(w);
 				block.setH(h);
 				block.setM(m);
+				block.setColor(color);
 
 				block.setX(((w + m * 2) * mode[i][0]) + x);
 				block.setY(((h + m * 2) * mode[i][1]) + y);
@@ -400,46 +429,48 @@ window.addEventListener('load', e => {
 
 			lastGroup.forEach(b => b.setX(b.getX() + col));
 
-		},
-		click: function(e){
 
-			if (this.finish) {
-				return;
+			var oper = qb.getOper();
+			var a = qb.getTab();
+			var b = qb.get(((Math.random()*(qb.length()-1)).round(0)));
+			var c;
+
+			switch (oper) {
+				case '+':
+					c = a + b;
+					break;
+				case '-':
+					a = b;
+					b = qb.getTab();
+					c = a - b;
+					break;
+				case 'x':
+					c = a * b;
+					break;
+				case '/':
+					a = b;
+					b = qb.getTab();
+					c = a / b;
+					break;
+				default:
+					a = 1;
+					b = 1;
+					c = 1;
+					break;
 			}
 
-			var mu = this.mu;
-			var block = this.blocks.find(b => mu.entre(b.getX(), b.getY(),b.getW(),b.getH(),e.offsetX,e.offsetY));
+			this.c = c;
 
-			if (block) {
-				if (block.isSelected()) {
-					block.unSelect();
-					var index = this.selects.indexOf(block);
-					if (index > -1) {
-						this.selects.splice(index, 1);
-					}
-				} else {
-					block.select();
-					this.selects.push(block);
-				}
-
-				if (this.selects.length == 3) {
-					var oper = this.qb.getOper();
-					var a = this.selects[0].getNum();
-					var b = this.selects[1].getNum();
-					var c = this.selects[2].getNum();
-					if ((oper == '+' && (a + b == c || b + c == a || c + a == b))
-						||(oper == '-' && (a - b == c))
-						||(oper == 'x' && (a * b == c || b * c == a || c * a == b))
-						||(oper == '/' && (a / b == c))) {
-
-						this.selects.forEach(b => b.hide());
-						this.selects.slice().forEach(b => this.remItem(b));
-						this.selects = [];
-					} else {
-						this.selects.pop();
-						block.unSelect();
-						block.errou();
-					}
+			this.dispatchEvent('result', c);
+			this.dispatchEvent('expression', (a + ' ' + oper + ' ' + b + ' = ?'));
+		},
+		click: function(e){
+		},
+		select: function(c) {
+			if (this.lastGroup.length > 0) {
+				if (this.c === c) {
+					this.lastGroup.slice().forEach(b => this.remItem(b));
+					this.norm();
 				}
 			}
 		},
@@ -456,10 +487,10 @@ window.addEventListener('load', e => {
 				if (this.lastGroup.length > 0) {
 					var blocks = this.blocks.filter(a => !this.lastGroup.includes(a));
 
-					if (this.lastGroup.some(a => a.getY()+a.getH()+a.getM()*2 >= this.h 
+					if (this.lastGroup.some(a => a.getY()+a.getH()+a.getM()*2 >= this.y + this.h 
 						|| blocks.some(b => a.getY()+a.getH()+a.getM()*2 >= b.getY() 
-							&& a.getX() >= b.getX()-b.getM() 
-							&& a.getX()+a.getW() <= b.getX()+b.getW()+b.getM()  ))) {
+							&& a.getX()+a.getM()*2 >= b.getX() 
+							&& a.getX()+a.getW() <= b.getX()+b.getW()+b.getM()) )) {
 						
 						this.lastGroup = [];
 
@@ -478,6 +509,11 @@ window.addEventListener('load', e => {
 		},
 		draw: function(){
 			this.blocks.forEach(b => b.draw());
+
+			// var ctx = srv.get('ctx');
+			// ctx.lineWidth = 1;
+			// ctx.strokeStyle = 'red';
+			// ctx.strokeRect(this.x, this.y, this.w, this.h);
 		}
 	});
 
@@ -486,6 +522,7 @@ window.addEventListener('load', e => {
 			this.$super.initialize();
 			this.icVoltar = document.createElement('img');
 			this.icVoltar.src = 'material/ic_arrow_back_white_24dp.png';
+			this.expression = '';
 			this.defDims(x,y,w,h);
 		},
 		defDims: function(x,y,w,h){
@@ -503,6 +540,9 @@ window.addEventListener('load', e => {
 		resize: function(x,y,w,h){
 			this.defDims(x,y,w,h);
 		},
+		setExpression: function(expression) {
+			this.expression = expression;
+		},
 		update: function(){},
 		draw: function(){
 			var ctx = srv.get('ctx');
@@ -515,14 +555,7 @@ window.addEventListener('load', e => {
 			
 			ctx.drawImage(this.icVoltar,this.icVoltar.left,this.icVoltar.top);
 
-			var oper = srv.get('questionBuilder').getOper();
-			var tab = srv.get('questionBuilder').getTab();
-			var label = null;
-			if (oper == '+') label = 'Soma';
-			if (oper == '-') label = 'Subtração';
-			if (oper == 'x') label = 'Multiplicação';
-			if (oper == '/') label = 'Divisão';
-			label = tab + ' - ' + label;
+			var label = this.expression;
 
 			ctx.font = '25px Arial';
 			ctx.textAlign = 'center';
@@ -542,50 +575,170 @@ window.addEventListener('load', e => {
 		}
 	});
 
+	var FooterOption = OOP.create(EventDispatcher,{
+		initialize: function(x,y,w,h,p){
+			this.$super.initialize();
+			this.defDims(x,y,w,h,p);
+		},
+		defDims: function(x,y,w,h,p){
+			this.x = x;
+			this.y = y;
+			this.w = w;
+			this.h = h;
+			this.p = p;
+		},
+		setValue: function(value) {
+			this.value = value;
+		},
+		getValue: function() {
+			return this.value;
+		},
+		resize: function(x,y,w,h,p){
+			this.defDims(x,y,w,h,p);
+		},
+		click: function(e){
+			var mu = srv.get('mouseUtils');
+			if (mu.entre(this.x, this.y, this.w, this.h, e.offsetX, e.offsetY)) {
+				this.dispatchEvent('select', this.value);
+			}
+		},
+		update: function(){
+		},
+		draw: function(){
+			var ctx = srv.get('ctx');
+
+			ctx.lineWidth = 1;
+			ctx.strokeStyle = 'white';
+			ctx.strokeRect(this.x,this.y,this.w,this.h);
+			
+			ctx.font = '25px Arial';
+			ctx.textAlign = 'center';
+			ctx.fillStyle = 'white';
+			ctx.fillText(this.value, this.x+this.w/2, this.y+this.h/2+this.h/6);
+		}
+	});
+
+	var FooterTable = OOP.create(EventDispatcher,{
+		initialize: function(x,y,w,h){
+			this.$super.initialize();
+			this.defDims(x,y,w,h);
+			this.options = [];
+		},
+		defDims: function(x,y,w,h){
+			this.x = x;
+			this.y = y;
+			this.w = w;
+			this.h = h;
+		},
+		resize: function(x,y,w,h){
+			this.defDims(x,y,w,h);
+		},
+		setOptions: function(options) {
+			this.options = options;
+		},
+		update: function(){
+			this.options.forEach(o => o.update(e));	
+		},
+		draw: function(){
+			var ctx = srv.get('ctx');
+			
+			ctx.shadowColor = 'black';
+			ctx.shadowBlur = 10;
+			ctx.fillStyle = colorPrimary;
+			ctx.fillRect(this.x,this.y,this.w,this.h);
+			CtxUtils.resetShadown(ctx);
+
+			this.options.forEach(o => o.draw(e));
+		},
+		click: function(e){
+			this.options.forEach(o => o.click(e));
+		}
+	});
+
 	var Table = OOP.create(EventDispatcher,{
 		initialize: function (x,y,w,h) {
 			this.$super.initialize();
 			this.defDims(x,y,w,h);
-			var self = this;
-			this.menu = new MenuTable(x,y,w,this.y-this.p);
-			this.menu.addEventListener('openHome',
-				function(){
-					self.dispatchEvent('openHome');
-				});
-			this.table = new TableModel(this.x,this.y,this.w,this.h);	
+
+			this.menu = new MenuTable(x,y,w,this.mh);
+			this.menu.addEventListener('openHome', e => this.dispatchEvent('openHome'));
+			
+			this.footer = new FooterTable(x,this.fy,w,this.fh);
+
+			this.table = new TableModel(this.x,this.y,this.w,this.h);
+
+			this.table.addEventListener('expression', e => this.menu.setExpression(e));
+
+			this.table.addEventListener('result', e => {
+				var a = (Math.random() * 100).round(0);
+				var b = (Math.random() * 100).round(0);
+				var c = e;
+
+				var ow = (w - this.p * 4) / 3;
+				var oh = this.fh - this.p * 2;
+				var ox = x + this.p;
+				var oy = this.fy + this.p;
+
+				var options = [];
+				for (var i = 0; i < 3; i++, ox += ow + this.p) {
+					options.push(new FooterOption(ox,oy,ow,oh,this.p));
+				}
+
+				options[0].setValue(a);
+				options[1].setValue(b);
+				options[2].setValue(c);
+
+				for (var i = 0, j = 0; i < 3; i++) {
+					j = (Math.random() * 2).round(0);
+
+					var ta = options[i].getValue();
+					var tb = options[j].getValue();
+
+					options[i].setValue(tb);
+					options[j].setValue(ta);
+				}
+
+				options.forEach(o => o.addEventListener('select', e => this.table.select(e)));
+
+				this.footer.setOptions(options);
+			});
 		},
 		defDims: function(x,y,w,h){
 			var p = 5;
-			var pxw = p;
-			var py = p*11;
+			var pw = p;
+			var py = p*11;//55
+			
 			this.p = p;
-			this.x = x+pxw;
+			this.x = x+pw;
 			this.y = y+py;
-			this.w = w-pxw*2;
-			this.h = h-py-p;
+			this.w = w-pw*2;
+			this.h = h-py*2;
+
+			this.mh = py;
+			this.fy = y+h-py;
+			this.fh = py;
 		},
 		resize: function (x,y,w,h) {
 			this.defDims(x,y,w,h);
-			this.menu.resize(x,y,w,this.y-this.p);
+			this.menu.resize(x,y,w,this.mh);
 			this.table.resize(this.x,this.y,this.w,this.h);
+			this.footer.resize(x,this.fy,w,this.fh);
 			this.table.norm();
 		},
 		update: function () {
 			this.menu.update();
 			this.table.update();
+			this.footer.update();
 		},
 		draw: function () {
 			this.menu.draw();
-
-			//var ctx = srv.get('ctx');
-			//ctx.fillStyle = 'white';
-			//ctx.fillRect(this.x,this.y,this.w,this.h);
-			
 			this.table.draw();
+			this.footer.draw();
 		},
 		click: function (e) {
 			this.menu.click(e);
 			this.table.click(e);
+			this.footer.click(e);
 		},
 		touch: function(e){}
 	});
@@ -988,7 +1141,7 @@ window.addEventListener('load', e => {
 		draw: function () {
 			var ctx = srv.get('ctx');
 			ctx.clearRect(this.x, this.y, this.w, this.h);
-			ctx.fillStyle = colorPrimary;
+			ctx.fillStyle = 'white';
 			ctx.fillRect(this.x,this.y,this.w,this.h);
 
 			this.view.draw();
