@@ -102,7 +102,7 @@ window.addEventListener('load', e => {
 			this.handlers = 0;
 		},
 
-		addEventListener: function(eventName, callback){
+		on: function(eventName, callback){
 			if (eventName == null) throw new Error('eventName é obrigatório!.');
 			if (callback == null) throw new Error('callback é obrigatório!.');
 
@@ -117,7 +117,7 @@ window.addEventListener('load', e => {
 			return event.handler;
 		},
 
-		removeEventListener: function (handler) {
+		off: function (handler) {
 			if (handler == null) throw new Error('handler é obrigatório!.');
 
 			for (var i = 0; i < this.events.length; i++) {
@@ -128,7 +128,7 @@ window.addEventListener('load', e => {
 			}
 		},
 
-		dispatchEvent: function (eventName, arg) {
+		emit: function (eventName, arg) {
 			if (eventName == null) throw new Error('eventName é obrigatório!.');
 
 			this.events.filter(ev => ev.eventName === eventName).forEach(ev => ev.callback(arg));
@@ -157,7 +157,7 @@ window.addEventListener('load', e => {
 			if (this.add > 0) {
 				if (!this.animando) {
 					this.animando = true;
-					this.dispatchEvent('beforeAnimation');
+					this.emit('beforeAnimation');
 				}
 				if (this.vel > this.add) {
 					this.obj[this.prop] += this.alt;
@@ -171,13 +171,13 @@ window.addEventListener('load', e => {
 				this.vel += (this.aceler+1)*2-1;
 				if (this.add <= 0) {
 					this.reset();
-					this.dispatchEvent('afterAnimation');
+					this.emit('afterAnimation');
 				}
 			}
 		},
 		stop: function(){
 			this.reset();
-			this.dispatchEvent('afterAnimation');
+			this.emit('afterAnimation');
 		}
 	});
 
@@ -254,38 +254,40 @@ window.addEventListener('load', e => {
 				ctx.strokeRect(this.x+this.borderSize/2,this.y+this.borderSize/2,this.w-this.borderSize,this.h-this.borderSize);
 
 				// interior azul.
-
+				var gradient = ctx.createLinearGradient(this.x, this.y, this.x+this.w, this.y+this.h);
 				switch (this.color) {
 					case 'red':
-						var gradient = ctx.createLinearGradient(this.x, this.y, this.x+this.w, this.y+this.h);
 						gradient.addColorStop(0, '#f25050');
 						gradient.addColorStop(0.5, '#cc2358');
 						gradient.addColorStop(1, '#b50b41');
-						ctx.fillStyle = gradient;
 						break;
 					case 'green':
-						var gradient = ctx.createLinearGradient(this.x, this.y, this.x+this.w, this.y+this.h);
 						gradient.addColorStop(0, '#49e38c');
 						gradient.addColorStop(0.5, '#24b563');
 						gradient.addColorStop(1, '#08873f');
-						ctx.fillStyle = gradient;
 						break;
 					case 'blue':
-						var gradient = ctx.createLinearGradient(this.x, this.y, this.x+this.w, this.y+this.h);
 						gradient.addColorStop(0, '#3b85ed');
 						gradient.addColorStop(0.5, '#1c2ed4');
 						gradient.addColorStop(1, '#081abf');
-						ctx.fillStyle = gradient;
 						break;
-					default:
-						var gradient = ctx.createLinearGradient(this.x, this.y, this.x+this.w, this.y+this.h);
+					case 'pink':
+						gradient.addColorStop(0, '#fc4efc');
+						gradient.addColorStop(0.5, '#d620d6');
+						gradient.addColorStop(1, '#bd02bd');
+						break;
+					case 'yellow':
+						gradient.addColorStop(0, '#fff459');
+						gradient.addColorStop(0.5, '#d1c624');
+						gradient.addColorStop(1, '#bdb004');
+						break;
+					case 'magenta':
 						gradient.addColorStop(0, '#bc57f7');
 						gradient.addColorStop(0.5, '#8a1fd1');
 						gradient.addColorStop(1, '#6f09b3');
-						ctx.fillStyle = gradient;
 						break;
 				}
-
+				ctx.fillStyle = gradient;
 				ctx.fillRect(this.x+this.borderSize,this.y+this.borderSize,this.w-this.borderSize*2,this.h-this.borderSize*2);
 
 				// ctx.font="italic 20px Verdana";
@@ -377,6 +379,7 @@ window.addEventListener('load', e => {
 			this.lastGroup = [];
 
 			this.finish = false;
+			this.frozen = false;
 		},
 		getNextMode: function() {
 			return this.modes[ (Math.random() * (this.modes.length - 1)).round(0) ]
@@ -407,7 +410,7 @@ window.addEventListener('load', e => {
 		
 			var mode = this.getNextMode();
 			var groupSize = mode.length;
-			var color = ['red','green','blue','magenta','yellow'][Math.round(Math.random()*3)];
+			var color = ['red','green','blue','magenta','yellow','pink'][Math.round(Math.random()*5)];
 
 			var block;
 			for (var i = 0; i < groupSize; i++) {
@@ -459,18 +462,25 @@ window.addEventListener('load', e => {
 					break;
 			}
 
+			this.a = a;
+			this.b = b;
 			this.c = c;
 
-			this.dispatchEvent('result', c);
-			this.dispatchEvent('expression', (a + ' ' + oper + ' ' + b + ' = ?'));
+			this.emit('result', c);
+			this.emit('expression', (a + ' ' + oper + ' ' + b + ' = ?'));
 		},
 		click: function(e){
 		},
+		check: function(option) {
+			option.setValid(this.lastGroup.length === 3 && this.c === option.getValue());
+		},
 		select: function(c) {
-			if (this.lastGroup.length > 0) {
+			if (this.lastGroup.length === 3) {
 				if (this.c === c) {
-					this.lastGroup.slice().forEach(b => this.remItem(b));
-					this.norm();
+					this.frozen = true;
+					this.frozenTime = 30000/updateTime;
+
+					this.emit('expression', (this.a + ' ' + this.qb.getOper() + ' ' + this.b + ' = ' + this.c));
 				}
 			}
 		},
@@ -481,16 +491,34 @@ window.addEventListener('load', e => {
 				return;
 			}
 
+			if (this.frozen) {
+				if (this.frozenTime <= 0) {
+					this.frozenTime = 0;
+					this.frozen = false;
+
+					this.lastGroup.slice().forEach(b => this.remItem(b));
+					this.norm();
+				} else {
+					this.frozenTime -= updateTime;
+				}
+				return;
+			}
+
 			if (this.lastMove <= 0) {
 				this.lastMove = 10000/updateTime;
 
 				if (this.lastGroup.length > 0) {
 					var blocks = this.blocks.filter(a => !this.lastGroup.includes(a));
 
-					if (this.lastGroup.some(a => a.getY()+a.getH()+a.getM()*2 >= this.y + this.h 
-						|| blocks.some(b => a.getY()+a.getH()+a.getM()*2 >= b.getY() 
-							&& a.getX()+a.getM()*2 >= b.getX() 
-							&& a.getX()+a.getW() <= b.getX()+b.getW()+b.getM()) )) {
+					if (this.lastGroup.some(a => a.getY()+a.getH()+a.getM()*2+1 >= this.y + this.h) 
+						|| this.lastGroup.some(a => blocks.some(b => a.getY()+a.getH()+a.getM()*2+1 >= b.getY()
+							&& a.getY()+a.getH()-a.getM()*2-1 <= b.getY()+b.getH() 
+							&& a.getX()+a.getM()+1 >= b.getX() 
+							&& a.getX()+a.getW()-a.getM()-1 <= b.getX()+b.getW()) )
+						|| this.lastGroup.some(a => blocks.some(b => a.getY()+1 >= b.getY()
+							&& a.getY()+a.getH()-1 <= b.getY()+b.getH() 
+							&& a.getX()+a.getM()+1 >= b.getX() 
+							&& a.getX()+a.getW()-a.getM()-1 <= b.getX()+b.getW()) )) {
 						
 						this.lastGroup = [];
 
@@ -570,7 +598,7 @@ window.addEventListener('load', e => {
 					this.icVoltar.height,
 					e.offsetX,
 					e.offsetY)) {
-				this.dispatchEvent('openHome');
+				this.emit('openHome');
 			}
 		}
 	});
@@ -596,20 +624,54 @@ window.addEventListener('load', e => {
 		resize: function(x,y,w,h,p){
 			this.defDims(x,y,w,h,p);
 		},
+		setValid: function(valid) {
+			this.valid = valid;
+		},
 		click: function(e){
 			var mu = srv.get('mouseUtils');
 			if (mu.entre(this.x, this.y, this.w, this.h, e.offsetX, e.offsetY)) {
-				this.dispatchEvent('select', this.value);
+				this.pressed = true;
+				this.pressedTime = 5000/updateTime;
+				this.valid = true;
+				this.emit('check', this);
 			}
 		},
 		update: function(){
+			if (this.pressed) {
+				if (this.pressedTime <= 0) {
+					this.pressedTime = 0;
+					this.pressed = false;
+					this.emit('select', this.value);
+				} else {
+					this.pressedTime -= updateTime;
+				}
+			}
 		},
 		draw: function(){
 			var ctx = srv.get('ctx');
 
-			ctx.lineWidth = 1;
+			ctx.lineWidth = 2;
 			ctx.strokeStyle = 'white';
-			ctx.strokeRect(this.x,this.y,this.w,this.h);
+			ctx.strokeRect(this.x+1,this.y+1,this.w-2,this.h-2);
+
+			var gradient = ctx.createLinearGradient(this.x, this.y, this.x+this.w, this.y+this.h);
+			if (this.pressed) {
+				if (this.valid) {
+					gradient.addColorStop(0, '#49e38c');
+					gradient.addColorStop(0.5, '#24b563');
+					gradient.addColorStop(1, '#08873f');
+				} else {
+					gradient.addColorStop(0, '#f25050');
+					gradient.addColorStop(0.5, '#cc2358');
+					gradient.addColorStop(1, '#b50b41');
+				}
+			} else {
+				gradient.addColorStop(0, '#3b85ed');
+				gradient.addColorStop(0.5, '#1c2ed4');
+				gradient.addColorStop(1, '#081abf');
+			}
+			ctx.fillStyle = gradient;
+			ctx.fillRect(this.x+2, this.y+2, this.w-4, this.h-4);
 			
 			ctx.font = '25px Arial';
 			ctx.textAlign = 'center';
@@ -660,23 +722,23 @@ window.addEventListener('load', e => {
 			this.$super.initialize();
 			this.defDims(x,y,w,h);
 
-			this.menu = new MenuTable(x,y,w,this.mh);
-			this.menu.addEventListener('openHome', e => this.dispatchEvent('openHome'));
+			this.menu = new MenuTable(this.ox,this.oy,this.ow,this.mh);
+			this.menu.on('openHome', e => this.emit('openHome'));
 			
-			this.footer = new FooterTable(x,this.fy,w,this.fh);
+			this.footer = new FooterTable(this.ox,this.fy,this.ow,this.fh);
 
 			this.table = new TableModel(this.x,this.y,this.w,this.h);
 
-			this.table.addEventListener('expression', e => this.menu.setExpression(e));
+			this.table.on('expression', e => this.menu.setExpression(e));
 
-			this.table.addEventListener('result', e => {
+			this.table.on('result', e => {
 				var a = (Math.random() * 100).round(0);
 				var b = (Math.random() * 100).round(0);
 				var c = e;
 
-				var ow = (w - this.p * 4) / 3;
+				var ow = (this.ow - this.p * 4) / 3;
 				var oh = this.fh - this.p * 2;
-				var ox = x + this.p;
+				var ox = this.ox + this.p;
 				var oy = this.fy + this.p;
 
 				var options = [];
@@ -698,12 +760,18 @@ window.addEventListener('load', e => {
 					options[j].setValue(ta);
 				}
 
-				options.forEach(o => o.addEventListener('select', e => this.table.select(e)));
+				options.forEach(o => o.on('check', e => this.table.check(e)));
+				options.forEach(o => o.on('select', e => this.table.select(e)));
 
 				this.footer.setOptions(options);
 			});
 		},
 		defDims: function(x,y,w,h){
+			this.ox = x;
+			this.oy = y;
+			this.ow = w;
+			this.oh = h;
+
 			var p = 5;
 			var pw = p;
 			var py = p*11;//55
@@ -720,9 +788,9 @@ window.addEventListener('load', e => {
 		},
 		resize: function (x,y,w,h) {
 			this.defDims(x,y,w,h);
-			this.menu.resize(x,y,w,this.mh);
+			this.menu.resize(this.ox,this.oy,this.ow,this.mh);
 			this.table.resize(this.x,this.y,this.w,this.h);
-			this.footer.resize(x,this.fy,w,this.fh);
+			this.footer.resize(this.ox,this.fy,this.ow,this.fh);
 			this.table.norm();
 		},
 		update: function () {
@@ -755,9 +823,9 @@ window.addEventListener('load', e => {
 		getParent: function(){
 			return this.parent;
 		},
-		dispatchEvent: function(eventName,arg){
-			this.$super.dispatchEvent(eventName,arg);
-			if (this.getParent() != null) this.getParent().dispatchEvent(eventName,arg);
+		emit: function(eventName,arg){
+			this.$super.emit(eventName,arg);
+			if (this.getParent() != null) this.getParent().emit(eventName,arg);
 		},
 		resize: function(x,y,w,h){
 			this.x = x;
@@ -946,7 +1014,7 @@ window.addEventListener('load', e => {
 				btn.getH(),
 				e.offsetX,
 				e.offsetY)) {
-				btn.dispatchEvent('click',this);
+				btn.emit('click',this);
 			}
 		}
 	});
@@ -998,9 +1066,9 @@ window.addEventListener('load', e => {
 			}
 
 			this.tabs.for(function(btn) {
-				btn.addEventListener('click',
+				btn.on('click',
 					function() {
-						self.dispatchEvent('openTable',btn);
+						self.emit('openTable',btn);
 					});
 			}, this);
 
@@ -1087,7 +1155,7 @@ window.addEventListener('load', e => {
 			scView.setView(new Home(scView,this.x,this.y,this.w,this.h));
 
 			this.home = scView;
-			this.home.addEventListener('openTable',
+			this.home.on('openTable',
 				function(btn){
 					srv.put('questionBuilder', new QuestionBuilder(btn.getLabel().substr(1,1),parseInt(btn.getLabel().substr(0,1))));
 					
@@ -1096,7 +1164,7 @@ window.addEventListener('load', e => {
 				});
 
 			this.table = new Table(this.x,this.y,this.w,this.h);
-			this.table.addEventListener('openHome',
+			this.table.on('openHome',
 				function(){
 					self.view = self.home;
 					self.resize(self.w,self.h);
