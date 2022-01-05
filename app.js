@@ -774,7 +774,7 @@ window.addEventListener('load', e => {
 
 			var p = 5;
 			var pw = p;
-			var py = p*11;//55
+			var py = p*10;//55
 			
 			this.p = p;
 			this.x = x+pw;
