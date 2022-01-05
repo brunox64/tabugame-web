@@ -1184,24 +1184,13 @@ window.addEventListener('load', e => {
 			this.view.resize(this.x,this.y,this.w,this.h);
 		},
 		start: function () {
-			var that = this;
-			
-			var upd = function () {
-				that.update();
-				that.updateHnd = setTimeout(upd,updateTime);
-			};
-			this.updateHnd = setTimeout(upd,updateTime);
-
-			var drw = function () {
-				that.draw();
-				that.drawHnd = setTimeout(drw,fps);
-			};
-			this.drawHnd = setTimeout(drw,fps);
+			this.updateHnd = setInterval(() => this.update(), updateTime);
+			this.drawHnd = setInterval(() => this.draw(), fps);
 		},
 		pause: function () {},
 		stop: function () {
-			clearTimeout(this.updateHnd);
-			clearTimeout(this.drawHnd);
+			clearInterval(this.updateHnd);
+			clearInterval(this.drawHnd);
 		},
 		update: function () {
 			this.view.update();
