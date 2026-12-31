@@ -607,6 +607,8 @@ window.addEventListener('load', e => {
 		initialize: function(x,y,w,h,p){
 			this.$super.initialize();
 			this.defDims(x,y,w,h,p);
+			this.pressed = false;
+			this.valid = true;
 		},
 		defDims: function(x,y,w,h,p){
 			this.x = x;
@@ -631,21 +633,16 @@ window.addEventListener('load', e => {
 			var mu = srv.get('mouseUtils');
 			if (mu.entre(this.x, this.y, this.w, this.h, e.offsetX, e.offsetY)) {
 				this.pressed = true;
-				this.pressedTime = 5000/updateTime;
 				this.valid = true;
 				this.emit('check', this);
+
+				setTimeout(() => {
+					this.pressed = false;
+					this.emit('select', this.value);
+				}, 500);
 			}
 		},
 		update: function(){
-			if (this.pressed) {
-				if (this.pressedTime <= 0) {
-					this.pressedTime = 0;
-					this.pressed = false;
-					this.emit('select', this.value);
-				} else {
-					this.pressedTime -= updateTime;
-				}
-			}
 		},
 		draw: function(){
 			var ctx = srv.get('ctx');
